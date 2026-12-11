@@ -1,0 +1,37 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-manrope), sans-serif;
+  --font-serif: var(--font-cormorant), serif;
+}
+
+@theme {
+  /* Paleta LashesLam */
+  --color-blush: #fceeec; /* fondo principal */
+  --color-blush-line: #f0dcd8;
+  --color-blush-soft: #f5e5e2;
+  --color-line: #f0e3df;
+  --color-rose: #d97d8c; /* acento principal */
+  --color-rose-dark: #c96a7a;
+  --color-rose-light: #fce9ec;
+  --color-gold: #b8863f;
+  --color-gold-dark: #7a5a25;
+  --color-plum: #7d5ba6;
+  --color-ink: #2f221b; /* títulos */
+  --color-ink-soft: #3a2a20;
+  --color-body: #5c4a3f; /* texto */
+  --color-muted: #8a7a6f;
+  --color-footer-line: #453629;
+  --color-footer-text: #cbb9a8;
+  --color-footer-muted: #b5a99e;
+}
+
+body {
+  background: var(--color-blush);
+  color: var(--color-body);
+}
+
+::selection {
+  background: var(--color-rose);
+  color: #fff;
+}
