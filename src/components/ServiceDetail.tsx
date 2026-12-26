@@ -1,21 +1,56 @@
 "use client";
 
-import Link from "next/link";
+import { useParams, useRouter } from "next/navigation";
+import { useCallback, useState } from "react";
 import { Icon } from "@/components/icons";
-import { Photo, PRIMARY, RoundButton, useGoBack } from "@/components/ui";
-import type { Service } from "@/lib/catalog";
-import { money } from "@/lib/format";
+import { useStore } from "@/components/store";
+import { ConfirmDialog, FavoriteButton, Loading, NotFoundNotice, Photo, PRIMARY, RoundButton, useGoBack } from "@/components/ui";
+import { deleteItem } from "@/lib/data";
+import { errorMessage } from "@/lib/firebase";
+import { durationLabel, money } from "@/lib/format";
+import type { Service } from "@/lib/types";
 
-export function ServiceDetail({ service: s, isAdmin }: { service: Service; isAdmin: boolean }) {
+export function ServiceDetail() {
+  const { id } = useParams<{ id: string }>();
+  const { services } = useStore();
+  if (!services) return <Loading className="min-h-screen bg-white" />;
+  const service = services.find((s) => s.id === id);
+  return service ? <ServiceContent service={service} /> : <NotFoundNotice text="Este servicio ya no está disponible" />;
+}
+
+function ServiceContent({ service: s }: { service: Service }) {
+  const router = useRouter();
   const goBack = useGoBack();
-  const facts = [["PRECIO", money(s.price)], ["DURACIÓN", `${s.hours} h`], ["CATEGORÍA", s.category]];
+  const { isAdmin, ready, requireLogin, serviceCategories, toast } = useStore();
+  const [busy, setBusy] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const closeDelete = useCallback(() => setDeleting(false), []);
+  const category = serviceCategories.find((c) => c.id === s.category)?.name ?? s.category;
+  const onDelete = async () => {
+    setBusy(true);
+    try {
+      await deleteItem("services", s.id, [s.image]);
+      toast("El servicio se eliminó correctamente.");
+      router.push("/servicios");
+    } catch (e) {
+      toast(errorMessage(e));
+      setBusy(false);
+    }
+  };
+  const facts = [["PRECIO", money(s.price)], ["DURACIÓN", durationLabel(s.hours)], ["CATEGORÍA", category]];
   return (
     <div className="min-h-screen bg-white">
       <main className="relative mx-auto max-w-[820px] pb-[110px]">
-        <Photo tone={s.tone} label="foto del servicio" className="h-[260px] text-[12px]" />
+        {deleting && <ConfirmDialog text="¿Seguro que deseas eliminar este servicio? Esta acción no se puede deshacer." confirm="Eliminar" busy={busy} onClose={closeDelete} onConfirm={onDelete} />}
+        <Photo src={s.image} alt={s.title} sizes="(max-width: 820px) 100vw, 820px" className="h-[260px]" />
         <div className="absolute inset-x-4 top-6 flex justify-between">
           <RoundButton icon="back" label="Regresar" onClick={goBack} />
-          {isAdmin && <RoundButton icon="edit" label="Editar servicio" iconSize={18} />}
+          {isAdmin ? (
+            <div className="flex gap-2">
+              <RoundButton icon="edit" label="Editar servicio" iconSize={18} onClick={() => router.push(`/admin/servicios/${s.id}`)} />
+              <RoundButton icon="trash" label="Eliminar servicio" iconSize={18} onClick={() => setDeleting(true)} />
+            </div>
+          ) : <FavoriteButton id={s.id} type="SERVICE" variant="detail" />}
         </div>
         <div className="relative mx-4 -mt-12 rounded-3xl bg-white p-5 shadow-[0_2px_12px_rgba(0,0,0,0.12)]">
           <h1 className="title text-[26px] font-bold">{s.title}</h1>
@@ -28,14 +63,14 @@ export function ServiceDetail({ service: s, isAdmin }: { service: Service; isAdm
               </div>
             ))}
           </div>
-          <div className="mt-3.5 text-[14px] text-[#8C5F14]">Anticipo para apartar: {money(s.deposit)}</div>
+          {s.deposit > 0 && <div className="mt-3.5 text-[14px] text-[#8C5F14]">Anticipo para apartar: {money(s.deposit)}</div>}
         </div>
         <div className="p-6">
-          <h2 className="title mb-1.5 text-[20px] font-bold">Sobre el servicio</h2>
-          <p className="text-[14px] leading-[1.6] text-[#333]">{s.description}</p>
-          <h2 className="title mb-1.5 mt-5 text-[20px] font-bold">Incluye</h2>
-          {s.includes.map((x) => (
-            <div key={x} className="flex items-center gap-2 py-1 text-[14px]">
+          {s.description && <h2 className="title mb-1.5 text-[20px] font-bold">Sobre el servicio</h2>}
+          <p className="whitespace-pre-line text-[14px] leading-[1.6] text-[#333]">{s.description}</p>
+          {s.includes.length > 0 && <h2 className="title mb-1.5 mt-5 text-[20px] font-bold">Incluye</h2>}
+          {s.includes.map((x, i) => (
+            <div key={i} className="flex items-center gap-2 py-1 text-[14px]">
               <Icon name="check" size={16} className="text-rose" />
               {x}
             </div>
@@ -48,9 +83,11 @@ export function ServiceDetail({ service: s, isAdmin }: { service: Service; isAdm
             <div className="text-[11px] tracking-[0.1em] text-muted">TOTAL</div>
             <div className="title text-[24px] font-bold">{money(s.price)}</div>
           </div>
-          <Link href={`/servicios/${s.id}/reservar`} className={`${PRIMARY} flex h-[52px] flex-1 items-center justify-center text-[15px]`}>
-            Reservar cita
-          </Link>
+          {!isAdmin && (
+            <button type="button" onClick={() => { if (!ready || requireLogin()) router.push(`/servicios/${s.id}/reservar`); }} className={`${PRIMARY} h-[52px] flex-1 text-[15px]`}>
+              Reservar cita
+            </button>
+          )}
         </div>
       </div>
     </div>
