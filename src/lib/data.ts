@@ -4,13 +4,13 @@ import {
   createUserWithEmailAndPassword, GoogleAuthProvider, signInWithEmailAndPassword, signInWithPopup, type User,
 } from "firebase/auth";
 import {
-  arrayRemove, arrayUnion, collection, deleteDoc, deleteField, doc, getDoc, getDocs, onSnapshot, query,
+  arrayRemove, arrayUnion, collection, deleteDoc, deleteField, doc, FieldPath, getDoc, getDocs, onSnapshot, query,
   runTransaction, setDoc, updateDoc, where, writeBatch,
-  type DocumentData, type Query,
+  type DocumentData, type DocumentSnapshot, type Query, type Transaction,
 } from "firebase/firestore";
 import { deleteObject, getDownloadURL, ref, uploadBytes } from "firebase/storage";
 import { AppError, errorMessage, firebase, USE_EMULATORS } from "@/lib/firebase";
-import { firstName } from "@/lib/format";
+import { firstName, isoDate } from "@/lib/format";
 import type {
   Category, Course, CourseRequest, ProductOrder, Product, Profile, RemoteSettings, Reservation, Schedule, Service,
 } from "@/lib/types";
@@ -397,14 +397,6 @@ export async function getSchedule(serviceId: string): Promise<Schedule> {
 export const saveSchedule = (serviceId: string, schedule: Schedule) =>
   setDoc(doc(firebase().db, "service_availability", serviceId), { schedule });
 
-/** Horarios con una cita pendiente o agendada. Las que esperan anticipo no apartan el horario, igual que en la app. */
-export async function getTakenTimes(serviceId: string, date: string) {
-  const snap = await getDocs(query(at("service_reservations"), where("date", "==", date)));
-  return snap.docs.map((d) => asReservation(d.id, d.data()))
-    .filter((r) => r.serviceId === serviceId && (r.status === "pendiente" || r.status === "agendado"))
-    .map((r) => r.time);
-}
-
 export async function createReservation(r: Omit<Reservation, "reservationId" | "reservationNumber" | "status" | "timestamp">): Promise<Reservation> {
   const target = doc(at("service_reservations"));
   const data: Reservation = { ...r, reservationId: target.id, reservationNumber: folio(target.id), status: "pendiente_anticipo", timestamp: Date.now() };
@@ -412,8 +404,46 @@ export async function createReservation(r: Omit<Reservation, "reservationId" | "
   return data;
 }
 
-export const setReservationStatus = (id: string, status: string) =>
-  updateDoc(doc(firebase().db, "service_reservations", id), { status });
+/** La clienta avisa que envió su comprobante. No cambia el horario: solo Laura lo aparta al aceptar. */
+export const markReceiptSent = (id: string) =>
+  updateDoc(doc(firebase().db, "service_reservations", id), { status: "pendiente" });
+
+/**
+ * Cambia el estado de una cita (administradora) y, en la misma operación, su horario:
+ * al agendar queda ocupado y, si una agendada se cancela o archiva, vuelve a quedar libre.
+ * Así las clientas consultan solo los horarios y nunca las citas de otras personas.
+ */
+export async function setReservationStatus(r: Reservation, status: "agendado" | "cancelado" | "archivado") {
+  const { db } = firebase();
+  const sameDay = await getDocs(query(at("service_reservations"), where("date", "==", r.date)));
+  const usedByOther = sameDay.docs.map((d) => asReservation(d.id, d.data())).some((x) =>
+    x.reservationId !== r.reservationId && x.serviceId === r.serviceId && x.time === r.time && x.status === "agendado");
+  await runTransaction(db, async (tx) => {
+    const target = doc(db, "service_reservations", r.reservationId);
+    const availability = doc(db, "service_availability", r.serviceId);
+    const [current, slots] = await Promise.all([tx.get(target), tx.get(availability)]);
+    if (status === "agendado") occupy(tx, slots, r, true);
+    else if (current.get("status") === "agendado" && !usedByOther) occupy(tx, slots, r, false);
+    tx.update(target, { status });
+  });
+}
+
+function occupy(tx: Transaction, snap: DocumentSnapshot, r: { date: string; time: string }, occupied: boolean) {
+  const day = snap.get(new FieldPath("schedule", r.date));
+  if (!Array.isArray(day) || !day.some((s) => s?.time === r.time && (s.occupied === true) !== occupied)) return;
+  tx.update(snap.ref, new FieldPath("schedule", r.date), day.map((s) => (s?.time === r.time ? { ...s, occupied } : s)));
+}
+
+/** Aparta los horarios de citas próximas que se agendaron antes de este cambio o desde una versión anterior de las apps. */
+export async function occupyScheduledSlots(reservations: Reservation[]) {
+  const { db } = firebase();
+  const today = isoDate(new Date());
+  for (const r of reservations.filter((x) => x.status === "agendado" && x.date >= today && x.serviceId)) {
+    await runTransaction(db, async (tx) => {
+      occupy(tx, await tx.get(doc(db, "service_availability", r.serviceId)), r, true);
+    });
+  }
+}
 
 // ---------- Administración del catálogo ----------
 

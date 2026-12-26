@@ -1,0 +1,8 @@
+# Firebase App Hosting: https://firebase.google.com/docs/app-hosting/configure
+# Las claves de la app web las entrega Firebase al compilar (ver next.config.ts).
+runConfig:
+  minInstances: 0 # sin visitas no hay consumo; la primera visita tarda un poco más
+  maxInstances: 2 # tope para la etapa de pruebas; subirlo al abrir a clientas
+  concurrency: 80
+  cpu: 1
+  memoryMiB: 1024

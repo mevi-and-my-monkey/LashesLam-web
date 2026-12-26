@@ -1,12 +1,12 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AvailabilityEditor } from "@/components/AvailabilityEditor";
 import { Chips } from "@/components/Chips";
 import { CARD, CardGrid, CourseInfo, OrderInfo, ReservationInfo } from "@/components/OrdersScreen";
 import { useStore } from "@/components/store";
 import { ConfirmDialog, EmptyText, OUTLINE } from "@/components/ui";
-import { acceptOrder, approveCourseRequest, rejectCourseRequest, setOrderStatus, setReservationStatus } from "@/lib/data";
+import { acceptOrder, approveCourseRequest, occupyScheduledSlots, rejectCourseRequest, setOrderStatus, setReservationStatus } from "@/lib/data";
 import { errorMessage } from "@/lib/firebase";
 import { money } from "@/lib/format";
 import { waLink } from "@/lib/links";
@@ -148,13 +148,19 @@ export function AdminOrders() {
 }
 
 export function AdminReservations() {
-  const { reservations = [] } = useStore();
+  const { reservations = [], toast } = useStore();
   const { busy, run } = useAction();
   const [filter, setFilter] = useState("todos");
   const [editing, setEditing] = useState(false);
   const close = useCallback(() => setEditing(false), []);
   const visible = applyFilter(reservations, RESERVATION_FILTERS, filter);
-  const change = (r: Reservation, status: string, done: string) => run(() => setReservationStatus(r.reservationId, status), done);
+  const change = (r: Reservation, status: "agendado" | "cancelado" | "archivado", done: string) => run(() => setReservationStatus(r, status), done);
+
+  // Una vez por visita: pone al día los horarios de citas ya agendadas.
+  const current = useRef(reservations);
+  useEffect(() => {
+    occupyScheduledSlots(current.current).catch((e) => toast(errorMessage(e, "No se pudieron actualizar los horarios ocupados")));
+  }, [toast]);
 
   return (
     <>

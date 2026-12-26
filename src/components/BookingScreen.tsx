@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { Icon } from "@/components/icons";
 import { GuestNotice, useStore } from "@/components/store";
 import { BankDetails, DoneScreen, EmptyText, HEADER, Loading, NotFoundNotice, RoundButton } from "@/components/ui";
-import { createReservation, getSchedule, getTakenTimes } from "@/lib/data";
+import { createReservation, getSchedule } from "@/lib/data";
 import { errorMessage } from "@/lib/firebase";
 import { DAY_NAMES, durationLabel, firstName, fromIso, isoDate, money, MONTHS } from "@/lib/format";
 import type { Reservation, Schedule, Service } from "@/lib/types";
@@ -44,7 +44,6 @@ function Booking({ service: s }: { service: Service }) {
   const { uid, profile, toast } = useStore();
   const [days, setDays] = useState<ReturnType<typeof openDays> | null>(null);
   const [date, setDate] = useState<string | null>(null);
-  const [taken, setTaken] = useState<string[] | null>(null);
   const [time, setTime] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [done, setDone] = useState<Reservation | null>(null);
@@ -58,13 +57,6 @@ function Booking({ service: s }: { service: Service }) {
     return () => { active = false; };
   }, [s.id, toast]);
 
-  useEffect(() => {
-    if (!date) return;
-    let active = true;
-    getTakenTimes(s.id, date).then((t) => active && setTaken(t), (e) => active && toast(errorMessage(e)));
-    return () => { active = false; };
-  }, [s.id, date, toast]);
-
   const day = date ? fromIso(date) : days?.[0] ? fromIso(days[0].date) : null;
   const slots = days?.find((d) => d.date === date)?.slots ?? [];
   const ready = date !== null && time !== null;
@@ -74,11 +66,10 @@ function Booking({ service: s }: { service: Service }) {
     setSaving(true);
     try {
       // Otra persona pudo apartarlo mientras se elegía.
-      const [nowTaken, schedule] = await Promise.all([getTakenTimes(s.id, date), getSchedule(s.id)]);
+      const schedule = await getSchedule(s.id);
       const slot = schedule[date]?.find((x) => x.time === time);
-      if (nowTaken.includes(time) || !slot || slot.occupied) {
+      if (!slot || slot.occupied) {
         setDays(openDays(schedule));
-        setTaken(nowTaken);
         setTime(null);
         toast("Ese horario se acaba de ocupar. Elige otro.");
         return;
@@ -163,7 +154,7 @@ function Booking({ service: s }: { service: Service }) {
                 key={iso}
                 type="button"
                 aria-pressed={active}
-                onClick={() => { if (iso !== date) { setDate(iso); setTaken(null); setTime(null); } }}
+                onClick={() => { if (iso !== date) { setDate(iso); setTime(null); } }}
                 className={`flex shrink-0 flex-col items-center gap-0.5 rounded-2xl px-[18px] py-3 shadow-[0_1px_3px_rgba(0,0,0,0.06)] ${active ? "bg-rose text-white" : "bg-white text-black"}`}
               >
                 <span className={`text-[11px] ${active ? "" : "text-muted"}`}>{DAY_NAMES[d.getDay()]}</span>
@@ -174,10 +165,8 @@ function Booking({ service: s }: { service: Service }) {
         </div>
 
         {date && <div className={LABEL}>HORARIOS DISPONIBLES</div>}
-        {date && !taken && <Loading className="h-16" />}
         <div className="grid grid-cols-3 gap-2.5">
-          {taken && slots.map(({ time: t, occupied }) => {
-            const isTaken = occupied || taken.includes(t);
+          {slots.map(({ time: t, occupied: isTaken }) => {
             const active = t === time;
             return (
               <button

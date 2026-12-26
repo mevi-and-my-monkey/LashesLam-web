@@ -6,7 +6,7 @@ import { AdminCourses, AdminOrders, AdminReservations } from "@/components/Admin
 import { Icon } from "@/components/icons";
 import { GuestNotice, useStore } from "@/components/store";
 import { BankDetails, BottomNav, EmptyText, Loading, TabbedHeader } from "@/components/ui";
-import { setReservationStatus } from "@/lib/data";
+import { markReceiptSent } from "@/lib/data";
 import { money, moneyShort, timestampDate } from "@/lib/format";
 import { waLink } from "@/lib/links";
 import { STATUS_STYLE } from "@/lib/status";
@@ -161,7 +161,7 @@ function Deposit({ reservation: r }: { reservation: Reservation }) {
     // Igual que en Android: abre el chat sin mensaje e intenta pasar la cita a "pendiente".
     // Laura es quien la autoriza; si las reglas no permiten el cambio, sigue en espera de anticipo.
     window.open(waLink(settings.whatsapp), "_blank", "noopener,noreferrer");
-    setReservationStatus(r.reservationId, "pendiente").catch((e) => console.warn("La cita sigue en espera de anticipo", e));
+    markReceiptSent(r.reservationId).catch((e) => console.warn("La cita sigue en espera de anticipo", e));
   };
   return (
     <div className="mt-3 rounded-2xl bg-[#FBF0D9] p-3.5">
