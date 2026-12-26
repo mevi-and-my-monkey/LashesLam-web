@@ -3,28 +3,57 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, type ReactNode } from "react";
+import { Fragment, useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 import { Avatar, Icon, type IconName } from "@/components/icons";
 import { useStore } from "@/components/store";
-import type { Tone } from "@/lib/catalog";
-import { BANK, SOCIAL } from "@/lib/site";
+import type { FavoriteType } from "@/lib/data";
 
 export const HEADER = "rounded-b-3xl bg-linear-to-b from-hot to-hot-light";
 export const PRIMARY = "rounded-full bg-rose font-bold text-white transition hover:brightness-97";
 export const OUTLINE = "rounded-full border-[1.5px] border-rose bg-white font-bold text-rose-deep transition hover:brightness-97";
 
-const TONES: Record<Tone, string> = {
-  rose: "bg-[#f6dede] text-[#9c6a6a]",
-  plum: "bg-[#e9d9f0] text-[#7d5ba6]",
-  gold: "bg-[#f6e2c9] text-[#8c6a3f]",
-  pink: "bg-[#faccce] text-[#9c4a5a]",
-};
-
-/** Espacio reservado para una foto. Se reemplazará por <Image> cuando haya fotos reales. */
-export function Photo({ tone, label, className = "" }: { tone: Tone; label?: string; className?: string }) {
+/** Foto de Firebase Storage; sin foto muestra un fondo rosa. */
+export function Photo({
+  src, alt = "", sizes = "100vw", fit = "cover", className = "",
+}: { src?: string; alt?: string; sizes?: string; fit?: "cover" | "contain"; className?: string }) {
+  const [failed, setFailed] = useState("");
+  // Las vistas previas (blob:) y los emuladores (http:) no pasan por el optimizador.
+  const show = src && src !== failed;
   return (
-    <div className={`flex shrink-0 items-center justify-center text-center font-mono text-[11px] ${TONES[tone]} ${className}`}>
-      {label}
+    <div className={`relative flex shrink-0 items-center justify-center overflow-hidden bg-[#f6dede] text-[#c98f97] ${className}`}>
+      {show ? (
+        <Image src={src} alt={alt} fill sizes={sizes} unoptimized={!src.startsWith("https:")} onError={() => setFailed(src)} className={fit === "cover" ? "object-cover" : "object-contain"} />
+      ) : (
+        <Icon name="star" size={24} />
+      )}
+    </div>
+  );
+}
+
+/** Foto de perfil, o la silueta si no hay. */
+export function UserPhoto({ src, size, className }: { src?: string; size: number; className: string }) {
+  if (!src) return <Avatar size={size} className={className} />;
+  return <Photo src={src} sizes={`${size}px`} className={`rounded-full ${className}`} />;
+}
+
+export function Loading({ className = "min-h-[40vh]" }: { className?: string }) {
+  return (
+    <div role="status" aria-label="Cargando" className={`flex items-center justify-center ${className}`}>
+      <span className="size-9 animate-spin rounded-full border-4 border-rose/25 border-t-rose" />
+    </div>
+  );
+}
+
+export function EmptyText({ children }: { children: ReactNode }) {
+  return <p className="col-span-full px-6 py-14 text-center text-hint">{children}</p>;
+}
+
+/** Detalle que ya no existe (o un enlace mal escrito). */
+export function NotFoundNotice({ text }: { text: string }) {
+  return (
+    <div className="flex min-h-screen flex-col items-center justify-center gap-5 bg-white px-6 text-center">
+      <h1 className="title text-[28px] font-bold">{text}</h1>
+      <Link href="/" className={`${PRIMARY} flex h-[50px] items-center px-8`}>Volver al inicio</Link>
     </div>
   );
 }
@@ -32,15 +61,17 @@ export function Photo({ tone, label, className = "" }: { tone: Tone; label?: str
 /** Corazón de favoritos. `variant` cambia el aspecto según dónde se usa. */
 export function FavoriteButton({
   id,
+  type,
   variant,
   className = "",
 }: {
   id: string;
+  type: FavoriteType;
   variant: "course" | "bestSeller" | "product" | "detail";
   className?: string;
 }) {
   const { favorites, toggleFavorite } = useStore();
-  const active = !!favorites[id];
+  const active = favorites.includes(id);
   const box = {
     course: "size-10 bg-white/70",
     bestSeller: "size-[34px] bg-black/40",
@@ -55,7 +86,7 @@ export function FavoriteButton({
       type="button"
       aria-label={active ? "Quitar de favoritos" : "Agregar a favoritos"}
       aria-pressed={active}
-      onClick={() => toggleFavorite(id)}
+      onClick={() => toggleFavorite(id, type)}
       className={`flex items-center justify-center rounded-full ${box} ${className}`}
     >
       <Icon
@@ -112,8 +143,8 @@ const NAV: { key: string; href: string; label: string; icon: IconName }[] = [
 ];
 
 /** Navegación flotante inferior. */
-export function BottomNav({ current, isAdmin }: { current: string; isAdmin: boolean }) {
-  const { cartCount } = useStore();
+export function BottomNav({ current }: { current: string }) {
+  const { cartCount, isAdmin } = useStore();
   const items = NAV.filter((n) => !(isAdmin && (n.key === "favorites" || n.key === "cart")));
   return (
     <>
@@ -162,11 +193,12 @@ export function TabbedHeader({
   onSelect: (key: string) => void;
 }) {
   const router = useRouter();
+  const { profile } = useStore();
   return (
     <header className={`${HEADER} px-4 pb-3 pt-6`}>
       <div className="mx-auto max-w-[1180px]">
         <div className="flex items-center justify-between rounded-[28px] border border-white/70 bg-[rgba(255,193,227,0.92)] px-3.5 py-3 shadow-[0_10px_24px_rgba(0,0,0,0.12)]">
-          <Avatar size={38} className="size-10" />
+          <UserPhoto src={profile?.photo} size={38} className="size-10" />
           <h1 className="title text-[24px] font-bold">{title}</h1>
           <RoundButton icon="back" label="Regresar" onClick={() => router.push("/")} className="size-10 bg-white/70" />
         </div>
@@ -194,12 +226,12 @@ export function TabbedHeader({
   );
 }
 
-export function QuantityStepper({ quantity, onChange, max }: { quantity: number; onChange: (n: number) => void; max: number }) {
+export function QuantityStepper({ quantity, onChange, max }: { quantity: number; onChange: (n: number) => void; max: number | null }) {
   return (
     <div className="inline-flex items-center gap-2.5 rounded-full bg-blush p-0.5">
       <RoundButton icon="minus" label="Quitar uno" iconSize={16} className="size-8 bg-white text-rose-deep" onClick={() => onChange(Math.max(quantity - 1, 1))} />
       <span className="min-w-3.5 text-center font-bold">{quantity}</span>
-      <RoundButton icon="plus" label="Agregar uno" iconSize={16} className="size-8 bg-rose text-white" onClick={() => onChange(Math.min(quantity + 1, max))} />
+      <RoundButton icon="plus" label="Agregar uno" iconSize={16} className="size-8 bg-rose text-white" onClick={() => onChange(max === null ? quantity + 1 : Math.min(quantity + 1, max))} />
     </div>
   );
 }
@@ -228,12 +260,12 @@ export function useCloseOnEscape(onClose: () => void) {
   }, [onClose]);
 }
 
-/** Datos bancarios para el anticipo. */
+/** Datos bancarios para el anticipo (Remote Config). */
 export function BankDetails() {
-  const { toast } = useStore();
+  const { toast, settings } = useStore();
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(BANK.clabe.replaceAll(" ", ""));
+      await navigator.clipboard.writeText(settings.clabe.replaceAll(" ", ""));
       toast("CLABE copiada");
     } catch {
       toast("No se pudo copiar la CLABE");
@@ -242,30 +274,33 @@ export function BankDetails() {
   return (
     <>
       <div className="mt-2 grid grid-cols-2 gap-2">
-        <div>
-          <div className="text-[11px] text-muted">Banco</div>
-          <div className="text-[14px] font-bold">{BANK.name}</div>
-        </div>
-        <div>
-          <div className="text-[11px] text-muted">Beneficiario</div>
-          <div className="text-[14px] font-bold">{BANK.holder}</div>
-        </div>
+        {[["Banco", settings.bank], ["Beneficiario", settings.beneficiary]].filter(([, v]) => v).map(([label, value]) => (
+          <div key={label}>
+            <div className="text-[11px] text-muted">{label}</div>
+            <div className="text-[14px] font-bold">{value}</div>
+          </div>
+        ))}
       </div>
-      <div className="mt-2 text-[11px] text-muted">CLABE interbancaria</div>
-      <div className="flex items-center justify-between">
-        <span className="text-[14px] font-bold tracking-[0.04em]">{BANK.clabe}</span>
-        <button type="button" onClick={copy} className="p-1.5 text-[13px] font-bold text-rose-deep">
-          Copiar
-        </button>
-      </div>
+      {settings.clabe ? (
+        <>
+          <div className="mt-2 text-[11px] text-muted">CLABE interbancaria</div>
+          <div className="flex items-center justify-between">
+            <span className="text-[14px] font-bold tracking-[0.04em]">{settings.clabe}</span>
+            <button type="button" onClick={copy} className="p-1.5 text-[13px] font-bold text-rose-deep">Copiar</button>
+          </div>
+        </>
+      ) : (
+        <p className="mt-2 text-[13px] text-muted">Pide los datos de la cuenta por WhatsApp.</p>
+      )}
     </>
   );
 }
 
 export function MoreInfo({ whatsappHref }: { whatsappHref: string }) {
+  const { settings } = useStore();
   const links = [
-    { label: "Facebook", href: SOCIAL.facebook, icon: "ic_facebook" },
-    { label: "Instagram", href: SOCIAL.instagram, icon: "ic_instagram" },
+    { label: "Facebook", href: settings.facebook, icon: "ic_facebook" },
+    { label: "Instagram", href: settings.instagram, icon: "ic_instagram" },
     { label: "WhatsApp", href: whatsappHref, icon: "ic_whatsapp" },
   ];
   return (
@@ -304,4 +339,51 @@ export function DoneScreen({ badge, title, text, children }: { badge: string; ti
       {children}
     </div>
   );
+}
+
+/** Pregunta antes de una acción importante. */
+export function ConfirmDialog({ text, confirm = "Aceptar", busy = false, onClose, onConfirm }: {
+  text: string; confirm?: string; busy?: boolean; onClose: () => void; onConfirm: () => void;
+}) {
+  useCloseOnEscape(onClose);
+  return (
+    <>
+      <div className="fixed inset-0 z-60 bg-black/35" onClick={onClose} />
+      <div role="alertdialog" aria-modal="true" aria-label={text} className="pointer-events-none fixed inset-0 z-70 flex items-center justify-center p-6">
+        <div className="pointer-events-auto w-full max-w-[360px] rounded-3xl bg-white p-6 text-center shadow-[0_10px_30px_rgba(0,0,0,0.25)]">
+          <Icon name="warning" size={48} className="mx-auto text-[#F2A33A]" />
+          <p className="mb-5 mt-3 text-[16px]">{text}</p>
+          <div className="flex gap-3">
+            <button type="button" onClick={onClose} className={`${OUTLINE} h-[46px] flex-1`}>Cancelar</button>
+            <button type="button" disabled={busy} onClick={onConfirm} className={`${PRIMARY} h-[46px] flex-1 disabled:opacity-60`}>{confirm}</button>
+          </div>
+        </div>
+      </div>
+    </>
+  );
+}
+
+export const INPUT = "h-[52px] w-full rounded-xl border border-field bg-white px-3.5 text-[16px] outline-none focus:border-rose";
+
+/** Campo con etiqueta y mensaje de error. */
+export function Field({ label, error, children }: { label: string; error?: string; children: ReactNode }) {
+  return (
+    <div className="mb-3">
+      <label className="block">
+        <span className="mb-1 block text-[13px] text-mauve">{label}</span>
+        {children}
+      </label>
+      {error && <p className="mt-1 text-[12px] text-[#B23A48]">{error}</p>}
+    </div>
+  );
+}
+
+/**
+ * Next conserva el estado de las páginas visitadas. En los flujos que deben empezar de cero
+ * en cada visita (pedido, reserva, formularios), esto lo reinicia al salir.
+ */
+export function FreshOnVisit({ children }: { children: ReactNode }) {
+  const [visit, setVisit] = useState(0);
+  useLayoutEffect(() => () => setVisit((n) => n + 1), []);
+  return <Fragment key={visit}>{children}</Fragment>;
 }

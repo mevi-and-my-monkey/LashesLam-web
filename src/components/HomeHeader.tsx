@@ -3,9 +3,10 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Avatar, Icon } from "@/components/icons";
-import { HEADER } from "@/components/ui";
-import { DEMO_PRODUCT_ORDERS, DEMO_USER } from "@/lib/demo";
+import { Icon } from "@/components/icons";
+import { useStore } from "@/components/store";
+import { firstName } from "@/lib/format";
+import { HEADER, UserPhoto } from "@/components/ui";
 
 const SECTIONS = [
   { href: "/", label: "Cursos", icon: "cat_cursos" },
@@ -13,17 +14,24 @@ const SECTIONS = [
   { href: "/servicios", label: "Servicios", icon: "cat_servicios" },
 ];
 
-export function HomeHeader({ isAdmin }: { isAdmin: boolean }) {
+export function HomeHeader() {
+  const { isAdmin, isGuest, profile, courseRequests = [] } = useStore();
+  // Como en Android: solicitudes de cursos que esperan respuesta de la administradora.
+  const pending = isAdmin ? courseRequests.length : 0;
   const pathname = usePathname();
   return (
     <header className={`${HEADER} px-4 pb-3.5 pt-3`}>
       <div className="mx-auto max-w-[1180px]">
         <div className="flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2">
-            <Avatar size={46} className="size-12" />
+            <UserPhoto src={profile?.photo} size={46} className="size-12" />
             <div className="min-w-0">
               <div className="text-[14px] text-black/90">¡Bienvenida!</div>
-              <div className="title truncate text-[20px] font-bold text-black">{DEMO_USER.name}</div>
+              {isGuest ? (
+                <Link href="/login" className="title block truncate text-[20px] font-bold text-black underline underline-offset-2">Iniciar sesión</Link>
+              ) : (
+                <div className="title min-h-[25px] truncate text-[20px] font-bold text-black">{profile && firstName(profile.name)}</div>
+              )}
             </div>
           </div>
           <Link
@@ -32,9 +40,9 @@ export function HomeHeader({ isAdmin }: { isAdmin: boolean }) {
             className="relative flex size-9 items-center justify-center rounded-2xl border border-[rgba(128,128,128,0.5)] bg-white/50 text-black"
           >
             <Icon name="bag" size={22} />
-            <span className={`absolute -right-[7px] -top-[7px] flex h-[18px] min-w-[18px] items-center justify-center rounded-[9px] px-[5px] text-[11px] font-bold text-white ${isAdmin ? "bg-[#E53935]" : "bg-[#2196F3]"}`}>
-              {DEMO_PRODUCT_ORDERS.length}
-            </span>
+            {pending > 0 && <span className={`absolute -right-[7px] -top-[7px] flex h-[18px] min-w-[18px] items-center justify-center rounded-[9px] px-[5px] text-[11px] font-bold text-white ${isAdmin ? "bg-[#E53935]" : "bg-[#2196F3]"}`}>
+              {pending}
+            </span>}
           </Link>
         </div>
 

@@ -4,17 +4,23 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Icon } from "@/components/icons";
-import { Photo, RememberList, RoundButton } from "@/components/ui";
-import type { Tone } from "@/lib/catalog";
-
-export type SearchItem = { href: string; kind: string; title: string; price: string; tone: Tone };
+import { isUpcoming, useStore } from "@/components/store";
+import { Loading, Photo, RememberList, RoundButton } from "@/components/ui";
+import { money, moneyShort } from "@/lib/format";
 
 /** Ignora mayúsculas y acentos: "pestanas" encuentra "Pestañas". */
 const normalize = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
-export function SearchScreen({ items }: { items: SearchItem[] }) {
+export function SearchScreen() {
+  const { courses, products, services } = useStore();
   const router = useRouter();
   const [query, setQuery] = useState("");
+  const loading = !courses || !products || !services;
+  const items = loading ? [] : [
+    ...courses.filter(isUpcoming).map((c) => ({ href: `/cursos/${c.id}`, kind: "Curso", title: c.title, price: moneyShort(c.cost), image: c.image })),
+    ...products.map((p) => ({ href: `/productos/${p.id}`, kind: "Producto", title: p.title, price: money(p.price), image: p.images[0] })),
+    ...services.map((s) => ({ href: `/servicios/${s.id}`, kind: "Servicio", title: s.title, price: moneyShort(s.price), image: s.image })),
+  ];
   const results = items.filter((i) => normalize(i.title).includes(normalize(query.trim())));
 
   return (
@@ -37,7 +43,7 @@ export function SearchScreen({ items }: { items: SearchItem[] }) {
       <div className="mt-3 grid grid-cols-[repeat(auto-fill,minmax(min(100%,440px),1fr))] gap-x-4 gap-y-1">
         {results.map((r) => (
           <Link key={r.href} href={r.href} className="my-1.5 flex items-center gap-3 rounded-2xl bg-white p-3 shadow-[0_1px_5px_rgba(0,0,0,0.08)]">
-            <Photo tone={r.tone} className="size-16 rounded-[14px]" />
+            <Photo src={r.image} sizes="64px" className="size-16 rounded-[14px]" />
             <div className="min-w-0 flex-1">
               <div className="text-[11px] font-bold uppercase tracking-[0.08em] text-gold-deep">{r.kind}</div>
               <div className="title text-[19px]">{r.title}</div>
@@ -47,7 +53,8 @@ export function SearchScreen({ items }: { items: SearchItem[] }) {
           </Link>
         ))}
       </div>
-      {results.length === 0 && <p className="mt-10 text-center text-hint">Sin resultados para tu búsqueda.</p>}
+      {loading && <Loading />}
+      {!loading && results.length === 0 && <p className="mt-10 text-center text-hint">Sin resultados para tu búsqueda.</p>}
     </main>
   );
 }
