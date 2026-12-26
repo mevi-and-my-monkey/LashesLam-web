@@ -13,8 +13,18 @@ Abre http://localhost:3000.
 
 ## Estructura
 
-- `src/app/` — páginas: inicio, `servicios`, `cursos`, `tienda`, `reservar`
-- `src/components/` — menú, pie de página, tarjetas, formulario de reserva
-- `src/lib/catalog.ts` — servicios, cursos y productos (datos de ejemplo; después se conectará a Firestore)
-- `src/lib/site.ts` — número de WhatsApp, redes sociales y menú
-- `public/logo.webp` — logo
+- `src/app/(home)/` — inicio con sus tres secciones: cursos (`/`), `/productos` y `/servicios`
+- `src/app/` — detalles (`/cursos/[id]`, `/productos/[id]`, `/servicios/[id]`), reserva, búsqueda, favoritos, carrito, órdenes, perfil y login
+- `src/components/` — pantallas y piezas compartidas (`ui.tsx`, `icons.tsx`) y estado de la clienta (`store.tsx`)
+- `src/lib/catalog.ts` — cursos, productos y servicios (datos de ejemplo; después se conectará a Firestore)
+- `src/lib/demo.ts` — clienta, carrito, favoritos y órdenes de demostración
+- `src/lib/site.ts` — WhatsApp, redes, costo de envío y cuenta bancaria
+- `public/assets/` — logos e íconos del diseño
+
+## Modo administradora
+
+Para ver los controles de administradora del diseño (solo visuales), crea `.env.local` con:
+
+```
+NEXT_PUBLIC_MODO_ADMIN=true
+```

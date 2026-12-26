@@ -1,19 +1,18 @@
 import type { Metadata } from "next";
-import { Cormorant_Garamond, Manrope } from "next/font/google";
-import { Navbar } from "@/components/Navbar";
-import { Footer } from "@/components/Footer";
+import { Cormorant_Garamond, Roboto } from "next/font/google";
+import { StoreProvider } from "@/components/store";
 import "./globals.css";
 
-const manrope = Manrope({
-  variable: "--font-manrope",
+const roboto = Roboto({
+  variable: "--font-roboto",
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "800"],
+  weight: ["400", "500", "700", "900"],
 });
 
 const cormorant = Cormorant_Garamond({
   variable: "--font-cormorant",
   subsets: ["latin"],
-  weight: ["400", "500", "600"],
+  weight: ["400", "600", "700"],
   style: ["normal", "italic"],
 });
 
@@ -23,17 +22,15 @@ export const metadata: Metadata = {
     template: "%s · LashesLam",
   },
   description:
-    "Extensiones de pestañas, diseño de cejas, cursos de capacitación y productos profesionales — todo en un solo lugar.",
-  icons: { icon: "/logo.webp" },
+    "Cursos, productos profesionales y citas de pestañas y cejas con Laura Mejía — todo en un solo lugar.",
+  icons: { icon: "/assets/logo_app.webp" },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="es" className={`${manrope.variable} ${cormorant.variable} h-full antialiased`}>
-      <body className="flex min-h-full flex-col bg-blush font-sans">
-        <Navbar />
-        <main className="flex flex-1 flex-col">{children}</main>
-        <Footer />
+    <html lang="es" className={`${roboto.variable} ${cormorant.variable} antialiased`}>
+      <body className="font-sans">
+        <StoreProvider>{children}</StoreProvider>
       </body>
     </html>
   );
