@@ -11,6 +11,7 @@ import {
 import { deleteObject, getDownloadURL, ref, uploadBytes } from "firebase/storage";
 import { AppError, errorMessage, firebase, USE_EMULATORS } from "@/lib/firebase";
 import { firstName, isoDate } from "@/lib/format";
+import { shrinkPhoto } from "@/lib/image";
 import type {
   Category, Course, CourseRequest, ProductOrder, Product, Profile, RemoteSettings, Reservation, Schedule, Service,
 } from "@/lib/types";
@@ -449,7 +450,8 @@ export async function occupyScheduledSlots(reservations: Reservation[]) {
 
 async function upload(path: string, file: File) {
   const target = ref(firebase().storage, path);
-  await uploadBytes(target, file, { contentType: file.type || "image/jpeg" });
+  const photo = await shrinkPhoto(file);
+  await uploadBytes(target, photo, { contentType: photo.type || "image/jpeg" });
   return getDownloadURL(target);
 }
 

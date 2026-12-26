@@ -17,6 +17,11 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   images: {
+    // App Hosting desactiva la reducción de fotos si no se pide de forma explícita.
+    unoptimized: false,
+    // Pocas medidas y caché larga: cada foto nueva tiene su propia dirección.
+    deviceSizes: [640, 828, 1200, 1600],
+    minimumCacheTTL: 60 * 60 * 24 * 31,
     remotePatterns: [
       { protocol: "https", hostname: "firebasestorage.googleapis.com" },
       { protocol: "https", hostname: "lh3.googleusercontent.com" }, // fotos de cuentas de Google
